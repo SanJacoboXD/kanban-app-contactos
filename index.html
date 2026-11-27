@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kanban App Contactos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: tablero de 5 columnas que pasa a una columna en móvil; tarjetas tipo post-it sobrio */
+:root {
+  --bg: #f3f4f7;
+  --surface: #ffffff;
+  --col: #e7e9f0;
+  --fg: #1d2230;
+  --muted: #5d6478;
+  --line: #cfd3de;
+  --accent: #2f5fd0;
+  --admin: #8a4fd0;
+  --tech: #c2671c;
+  --ok: #2e8a57;
+  --warn: #b5402f;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "Inter", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14171f; --surface: #1f2430; --col: #191d27; --fg: #e8ebf2; --muted: #9aa1b4;
+    --line: #333a4a; --accent: #7a9cff; --admin: #b98cff; --tech: #f0a060; --ok: #5cc48a; --warn: #ff7b68;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14171f; --surface: #1f2430; --col: #191d27; --fg: #e8ebf2; --muted: #9aa1b4;
+  --line: #333a4a; --accent: #7a9cff; --admin: #b98cff; --tech: #f0a060; --ok: #5cc48a; --warn: #ff7b68;
+  color-scheme: dark;
+}
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 14px; }
+* { box-sizing: border-box; }
+.wrap { padding-block: 24px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); max-width: 1400px; margin: 0 auto; }
+header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+h1 { font-family: var(--display); font-size: 1.6rem; margin: 0; text-wrap: balance; }
+.sub { color: var(--muted); margin: 4px 0 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: .8rem; color: var(--muted); align-items: center; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+button.reset { font: inherit; font-size: .8rem; background: transparent; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+button.reset:hover, button.reset:focus-visible { color: var(--fg); border-color: var(--fg); outline: none; }
+.board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; align-items: start; }
+@media (max-width: 1000px) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .board { grid-template-columns: 1fr; } }
+.column { background: var(--col); border-radius: 10px; padding: 10px; min-width: 0; display: flex; flex-direction: column; gap: 8px; min-height: 140px; }
+.column.over { outline: 2px dashed var(--accent); outline-offset: -2px; }
+.col-head { display: flex; justify-content: space-between; align-items: baseline; padding: 2px 4px 6px; border-bottom: 1px solid var(--line); }
+.col-head h2 { font-family: var(--display); font-size: .95rem; margin: 0; letter-spacing: .02em; }
+.count { font-size: .75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.count.full { color: var(--warn); font-weight: 600; }
+.cards { display: flex; flex-direction: column; gap: 8px; min-height: 60px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 6px; padding: 10px; cursor: grab; display: flex; flex-direction: column; gap: 6px; }
+.card:active { cursor: grabbing; }
+.card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card.admin { border-left-color: var(--admin); }
+.card.tech { border-left-color: var(--tech); }
+.card.dragging { opacity: .4; }
+.card-top { display: flex; justify-content: space-between; gap: 8px; font-size: .75rem; color: var(--muted); }
+.id { font-weight: 600; color: var(--fg); letter-spacing: .03em; }
+.pts { font-variant-numeric: tabular-nums; border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; }
+.title { font-size: .88rem; line-height: 1.35; margin: 0; }
+.deps { font-size: .72rem; color: var(--muted); }
+.deps.blocked { color: var(--warn); }
+.moves { display: flex; gap: 4px; justify-content: flex-end; }
+.moves button { font: inherit; font-size: .75rem; border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 4px; width: 26px; height: 22px; cursor: pointer; }
+.moves button:hover, .moves button:focus-visible { color: var(--fg); border-color: var(--fg); outline: none; }
+.moves button:disabled { opacity: .3; cursor: default; }
+.footer { margin-top: 18px; font-size: .8rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 16px; }
+.footer b { color: var(--fg); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: no-preference) { .card { transition: transform .12s ease; } .card:hover { transform: translateY(-1px); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Kanban · App de contactos</h1>
+      <p class="sub">Sprint 1 · Arrastra las tarjetas entre columnas o usa las flechas</p>
+    </div>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--accent)"></i>Usuario</span>
+      <span><i class="dot" style="background:var(--admin)"></i>Administrador</span>
+      <span><i class="dot" style="background:var(--tech)"></i>Técnica</span>
+      <button class="reset" id="reset" type="button">Restablecer</button>
+    </div>
+  </header>
+
+  <div class="board" id="board"></div>
+
+  <div class="footer" id="footer"></div>
+</div>
+
+<script>
+const COLUMNS = [
+  { id: "backlog", name: "Product Backlog", wip: 0 },
+  { id: "todo", name: "To Do (Sprint)", wip: 0 },
+  { id: "doing", name: "En curso", wip: 2 },
+  { id: "test", name: "Testing", wip: 2 },
+  { id: "done", name: "Hecho", wip: 0 }
+];
+
+const STORIES = [
+  { id: "PB1", type: "tech", pts: 5, deps: [], text: "Conectar la aplicación con la base de datos de empleados existente" },
+  { id: "PB2", type: "user", pts: 3, deps: ["PB1"], text: "Listar todos los contactos (nombre, apellidos y teléfono)" },
+  { id: "PB3", type: "user", pts: 3, deps: ["PB2"], text: "Ver el detalle de un contacto (email y foto)" },
+  { id: "PB4", type: "user", pts: 3, deps: ["PB2"], text: "Buscar contactos por nombre o apellido" },
+  { id: "PB5", type: "admin", pts: 5, deps: ["PB1"], text: "Añadir contactos nuevos" },
+  { id: "PB6", type: "admin", pts: 3, deps: ["PB3"], text: "Modificar un contacto" },
+  { id: "PB7", type: "admin", pts: 2, deps: ["PB2"], text: "Borrar un contacto" },
+  { id: "PB8", type: "user", pts: 5, deps: ["PB2"], text: "Marcar contactos como favoritos" },
+  { id: "PB9", type: "user", pts: 5, deps: ["PB3"], text: "Cambiar la foto del contacto propio" },
+  { id: "PB10", type: "tech", pts: 2, deps: ["PB2"], text: "Aplicar la hoja de estilos de la web de la empresa" }
+];
+
+const DEFAULT = {
+  PB1: "done", PB2: "test", PB3: "doing", PB4: "doing", PB5: "todo",
+  PB6: "backlog", PB7: "backlog", PB8: "backlog", PB9: "backlog", PB10: "backlog"
+};
+
+const KEY = "kanban-contactos-v1";
+let state = { ...DEFAULT };
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY));
+  if (saved && typeof saved === "object") state = { ...DEFAULT, ...saved };
+} catch (e) {}
+
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+const board = document.getElementById("board");
+let dragId = null;
+
+function render() {
+  board.innerHTML = "";
+  COLUMNS.forEach((col, ci) => {
+    const items = STORIES.filter(s => state[s.id] === col.id);
+    const colEl = document.createElement("section");
+    colEl.className = "column";
+    colEl.dataset.col = col.id;
+    const full = col.wip && items.length >= col.wip;
+    const countTxt = col.wip ? items.length + " / " + col.wip + " WIP" : items.length + " · " + items.reduce((a, s) => a + s.pts, 0) + " pts";
+    colEl.innerHTML = '<div class="col-head"><h2>' + col.name + '</h2><span class="count' + (col.wip && items.length > col.wip ? " full" : "") + '">' + countTxt + '</span></div><div class="cards"></div>';
+    const list = colEl.querySelector(".cards");
+    items.forEach(s => {
+      const card = document.createElement("article");
+      card.className = "card" + (s.type === "admin" ? " admin" : s.type === "tech" ? " tech" : "");
+      card.draggable = true;
+      card.tabIndex = 0;
+      card.dataset.id = s.id;
+      const pending = s.deps.filter(d => state[d] !== "done");
+      const depTxt = s.deps.length === 0 ? "Sin dependencias" : (pending.length ? "Espera a " + pending.join(", ") : "Depende de " + s.deps.join(", ") + " ✓");
+      card.innerHTML =
+        '<div class="card-top"><span class="id">' + s.id + '</span><span class="pts">' + s.pts + ' pts</span></div>' +
+        '<p class="title">' + s.text + '</p>' +
+        '<div class="deps' + (pending.length && col.id !== "backlog" ? " blocked" : "") + '">' + depTxt + '</div>' +
+        '<div class="moves"><button type="button" data-dir="-1" aria-label="Mover a la columna anterior"' + (ci === 0 ? " disabled" : "") + '>←</button><button type="button" data-dir="1" aria-label="Mover a la columna siguiente"' + (ci === COLUMNS.length - 1 ? " disabled" : "") + '>→</button></div>';
+      card.addEventListener("dragstart", () => { dragId = s.id; card.classList.add("dragging"); });
+      card.addEventListener("dragend", () => { dragId = null; card.classList.remove("dragging"); });
+      card.querySelectorAll(".moves button").forEach(b => b.addEventListener("click", () => {
+        const next = COLUMNS[ci + Number(b.dataset.dir)];
+        if (next) { state[s.id] = next.id; save(); render(); }
+      }));
+      list.appendChild(card);
+    });
+    colEl.addEventListener("dragover", e => { e.preventDefault(); colEl.classList.add("over"); });
+    colEl.addEventListener("dragleave", () => colEl.classList.remove("over"));
+    colEl.addEventListener("drop", e => {
+      e.preventDefault(); colEl.classList.remove("over");
+      if (dragId) { state[dragId] = col.id; save(); render(); }
+    });
+    board.appendChild(colEl);
+  });
+
+  const total = STORIES.reduce((a, s) => a + s.pts, 0);
+  const done = STORIES.filter(s => state[s.id] === "done").reduce((a, s) => a + s.pts, 0);
+  document.getElementById("footer").innerHTML =
+    "<span>Puntos totales: <b>" + total + "</b></span>" +
+    "<span>Puntos hechos: <b>" + done + "</b></span>" +
+    "<span>Progreso: <b>" + Math.round(done / total * 100) + "%</b></span>" +
+    "<span>Estimación: Planning Póker (Fibonacci)</span>";
+}
+
+document.getElementById("reset").addEventListener("click", () => { state = { ...DEFAULT }; save(); render(); });
+render();
+</script>
+</body>
+</html>
